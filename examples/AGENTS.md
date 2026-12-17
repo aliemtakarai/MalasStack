@@ -84,3 +84,20 @@ Switch or chain skills immediately whenever work uncovers a cross-cutting trigge
 | **`dev-workflow`** (*Test*) | Test failure caused by a broken contract/boundary rather than a local typo | Loop back to **`dev-workflow`** (*Design*) — or **`code-architecture`** if module boundaries must change. |
 | **`code-architecture`** (*Audit Mode*) | Unvalidated trust boundary, hardcoded credential, or exposed sensitive sink | Flag and cross-check with **`security-audit`** (applying strict `<REDACTED>` masking). |
 | **`security-audit`** | Systemic trust-boundary flaw (e.g., scattered authz checks or direct cross-service DB access) | Recommend a structural boundary fix and ADR via **`code-architecture`** alongside tactical patches. |
+
+---
+
+## 5. Artifact Handoffs Across Phases & Skills
+
+Preserve verified state across long sessions, subagents, and multi-skill pipelines using structured handoffs (scaled to task complexity—inline for small patches, single rolling file for standard features, per-phase files for large or multi-agent work):
+
+| Source | Artifact Passed | Consumed By |
+| :--- | :--- | :--- |
+| **`code-architecture`** | Audit Report, Design Spec, or `Accepted` ADR | **`dev-workflow`** (**Plan**) as binding architectural context & constraints |
+| **`security-audit`** | Redacted Security Audit Report (verified findings & remediation patterns) | **`dev-workflow`** (**Plan**) for patches, or **`code-architecture`** (**ADR Mode**) for trust-boundary redesigns |
+| **`dev-workflow`** (*Plan* -> *Design* -> *Execute* -> *Test*) | `01-plan` -> `02-design` -> `03-execute-handoff` -> `04-verification` | Next phase, delegated subagent, or resumed session |
+| **`dev-workflow`** (*Execute*) | `03-execute-handoff` (changed files, deviations, risk/security hotspots) | **`security-audit`** (Diff / 3-Pillar Gate) before closing **Test** |
+
+- **Canonical Handoff Directory**: Store all file-based workflow handoffs under `.agents/handoffs/<task-slug>/` (`task-handoff.md` for standard tasks, or `01-plan.md`..`04-verification.md` for large/multi-agent tasks). Keep `.agents/handoffs/` in `.gitignore` unless the user explicitly asks to commit them (permanent ADRs still live in `docs/adr/`).
+- **Pre-Execute Approval Gate (`Standard` & `Large` Tasks)**: Pause after **Design** (`Status: AWAITING_APPROVAL`) and wait for explicit user approval (`Status: APPROVED`) before running **Execute** on `Standard` and `Large` tasks (`Small / Patch` tasks and `Execute -> Test` transitions auto-advance unless blocked by ambiguity or breaking risk). Re-approve if a feedback loop revises `Plan` scope or `Design` contracts.
+- **Zero-Leak & Freshness**: Never paste raw secrets/PII into handoff files, and always update upstream artifacts (`Status: REVISED`) before re-running downstream phases after a feedback loop.

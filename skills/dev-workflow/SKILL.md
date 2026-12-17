@@ -12,20 +12,22 @@ description: >-
 Execute software engineering work through four sequential, gated phases—**Plan**, **Design**, **Execute**, and **Test**—without assuming any specific programming language, runtime, or framework.
 
 ```text
-[1. Plan] ──(Scope & Criteria Ready)──> [2. Design] ──(Contracts & Map Ready)──> [3. Execute] ──(Builds Cleanly)──> [4. Test]
-    ^                                        ^                                        ^                                 │
-    │                                        │                                        └─────── Implementation Bug ──────┤
-    │                                        └────────────────────── Contract / Architecture Flaw ──────────────────────┤
-    └─────────────────────────────────────────────── Missing / Contradictory Requirement ───────────────────────────────┘
+[1. Plan] ──(01-plan)──> [2. Design] ──(02-design [Approved*])──> [3. Execute] ──(03-execute-handoff)──> [4. Test] ──> (04-verification)
+    ^                         ^                                        ^                                     │
+    │                         │                                        └──────── Implementation Bug ─────────┤
+    │                         └─────────────────── Contract / Architecture Flaw ─────────────────────────────┤
+    └───────────────────────────────────────── Missing / Contradictory Requirement ──────────────────────────┘
+  * User approval required before Execute on Standard and Large tasks.
 ```
 
 ## Core Principles
 
 1. **Language & Toolchain Agnostic**: Never assume a language, package manager, build system, or test runner. Discover the project's native commands and conventions from the repository first (see [stack-discovery.md](./references/stack-discovery.md)).
 2. **Gated Progression**: Satisfy each phase's **Exit Gate** before advancing to the next phase. Do not write production code before completing **Plan** and **Design**.
-3. **Proportional Depth**: Scale documentation depth to task complexity while executing all four phases (see [Complexity Scaling](#complexity-scaling)).
-4. **Root-Cause Feedback Loops**: When downstream work exposes an upstream flaw, return to the earliest affected phase rather than layering workarounds.
-5. **Evidence-Based Completion**: A task is complete only when **Test** produces concrete verification evidence for every acceptance criterion defined in **Plan**.
+3. **Explicit Artifact Handoffs**: Pass a structured phase artifact across every transition (`Plan -> Design -> Execute -> Test`) so downstream phases, subagents, or resumed sessions consume verified state instead of ad-hoc chat recall.
+4. **Proportional Depth**: Scale handoff format and documentation depth to task complexity while executing all four phases (see [Artifact Handoffs](#artifact-handoffs) and [Complexity Scaling](#complexity-scaling)).
+5. **Root-Cause Feedback Loops**: When downstream work exposes an upstream flaw, return to the earliest affected phase and revise its artifact before re-executing rather than layering workarounds.
+6. **Evidence-Based Completion**: A task is complete only when **Test** produces concrete verification evidence for every acceptance criterion defined in **Plan**.
 
 ---
 
@@ -55,6 +57,7 @@ Establish clarity on the problem, repository context, constraints, acceptance cr
 - [ ] Blocking ambiguities are resolved (or explicit assumptions are stated and approved).
 - [ ] Every requirement is captured as a testable acceptance criterion.
 - [ ] For high-impact, multi-module, or breaking changes, user alignment on the plan is confirmed.
+- [ ] **Handoff Produced**: Plan Artifact (`01-plan`, rolling section, or inline summary per task tier) records stack commands, scope, constraints, upstream ADR/audit links, and `AC-1..N` for **Design**.
 
 ---
 
@@ -84,6 +87,8 @@ Translate the approved plan into concrete interfaces, data contracts, file-level
 - [ ] Every planned file creation, edit, or deletion is mapped in dependency order.
 - [ ] Each acceptance criterion from **Plan** maps to at least one concrete test or verification check.
 - [ ] Design introduces no unresolved architectural conflicts with the existing codebase.
+- [ ] **Handoff Produced**: Design Artifact (`02-design`, rolling section, or inline summary) links to **Plan** and locks contracts, file change map, and testability matrix for **Execute**.
+- [ ] **Pre-Execute Approval Gate (`Standard` & `Large` tasks)**: Handoff artifact is presented to the user (`Status: AWAITING_APPROVAL`) and marked `Status: APPROVED` before writing production code.
 
 ---
 
@@ -108,6 +113,7 @@ Implement the design cleanly, idiomatically, and incrementally while keeping the
 - [ ] All planned changes in the **Design** file map are implemented.
 - [ ] The project compiles, parses, or builds cleanly with no syntax or type errors.
 - [ ] No unintended diffs, hardcoded secrets, debug artifacts, or `TODO` stubs remain in shipped paths.
+- [ ] **Handoff Produced**: Execution Handoff (`03-execute-handoff`, rolling section, or inline summary) lists actual changed files, any minor deviations from **Design**, fast sanity-check results, and risk/security hotspots for **Test**.
 
 ---
 
@@ -138,21 +144,56 @@ Prove that the implementation satisfies every acceptance criterion, introduces n
 - [ ] All new and existing relevant tests pass.
 - [ ] Native build, lint, and static analysis checks pass (or any environment restriction is explicitly documented with exact reproduction commands).
 - [ ] Every acceptance criterion from **Plan** is verified with evidence.
+- [ ] **Handoff Produced**: Verification Summary (`04-verification`, rolling section, or inline summary) records executed commands, per-criterion audit evidence, and any residual risks or environment limitations.
+
+---
+
+## Artifact Handoffs
+
+Use structured artifact handoffs to preserve decisions across long contexts, session resumptions, subagent delegation, and cross-skill pipelines. Copy-ready formats live in [resources/workflow-templates.md](./resources/workflow-templates.md).
+
+### Phase Handoff Contract
+
+| Transition | Artifact | Must Carry Forward | Consumed By |
+| :--- | :--- | :--- | :--- |
+| **Upstream -> Plan** *(optional)* | ADR / Audit Report / Design Spec | Binding architectural boundaries, security findings, or constraints | **1. Plan** |
+| **Plan -> Design** | `01-plan` | Canonical stack commands, In/Out scope, assumptions, `AC-1..N`, milestones | **2. Design** & **4. Test** |
+| **Design -> Execute** | `02-design` | Data/interface contracts, error semantics, ordered file change map, `AC -> Test` matrix | **3. Execute** & **4. Test** |
+| **Execute -> Test** | `03-execute-handoff` | Actual changed files vs. map, minor deviations, fast build/typecheck output, risk/security hotspots | **4. Test** *(or `security-audit` Diff Gate)* |
+| **Test -> Complete** | `04-verification` | Command evidence, `AC-1..N` pass/fail audit, regression status, residual risks | User / PR / Downstream Handoff |
+
+### Storage, Hygiene & Synchronization Rules
+
+1. **Canonical Storage Location (`.agents/handoffs/`)**:
+   - Store all file-based handoffs under `.agents/handoffs/<task-slug>/` in the target workspace (e.g., `.agents/handoffs/<task-slug>/task-handoff.md` for **Standard** tasks, or `01-plan.md`, `02-design.md`, `03-execute-handoff.md`, `04-verification.md` for **Large / Multi-Agent** tasks).
+   - Ensure `.agents/handoffs/` is listed in `.gitignore` (or kept untracked) unless the user explicitly wants workflow handoff artifacts committed to version control.
+2. **Pre-Execute Approval Gate (`Standard` & `Large` Tasks Only)**:
+   - **Small / Patch**: Auto-advance across all phases with no extra approval pause (stop only for blocking ambiguities or destructive/breaking risks).
+   - **Standard / Feature**: Complete **Plan** and **Design** in `.agents/handoffs/<task-slug>/task-handoff.md`, set `Status: AWAITING_APPROVAL`, and **pause for user approval** before entering **Phase 3 (Execute)**. Once approved (`Status: APPROVED`), auto-advance through `Execute -> Test`.
+   - **Large / Architectural**: Require explicit user approval (`Status: APPROVED`) on `02-design.md` (and `01-plan.md` when high-impact scope needs early alignment) before entering **Phase 3 (Execute)**. Auto-advance from `Execute -> Test` once implementation builds cleanly.
+   - **Explicit User Override**: Only skip the pre-Execute pause if the user explicitly asks to run end-to-end without stopping *and* no unexpected breaking or destructive risk surfaces (still write the handoff artifacts and record `Approved By: User Override`).
+3. **Zero-Leak Hygiene**:
+   - Never copy raw secrets, tokens, private keys, or sensitive PII into handoff artifacts; redact incidental literals as `<REDACTED:type=...,len=...>`.
+4. **Resuming & Multi-Agent Delegation**:
+   - When handing a phase to another agent/subagent or resuming in a fresh session, pass the active upstream artifact(s) (and `01-plan` acceptance criteria) as authoritative input so the receiver starts from verified state without re-running discovery.
+5. **Stale-Artifact Invalidation & Re-Approval on Feedback Loops**:
+   - Whenever a downstream failure loops back to an earlier phase, update that upstream artifact in place first (set `Status: REVISED` with a concise revision note) before advancing again so downstream phases never execute against stale contracts.
+   - Looping back to **Execute** (local implementation bug) does **not** require re-approval. Looping back to **Plan** or **Design** with scope, contract, or architectural changes on **Standard** or **Large** tasks invalidates prior approval (`REVISED -> AWAITING_APPROVAL`) and requires user re-approval before re-entering **Execute**.
 
 ---
 
 ## Complexity Scaling
 
-Keep all four phases intact, scaling ceremony and artifact size to match the task:
+Keep all four phases intact, scaling ceremony, handoff format, and approval gates to match the task:
 
-| Task Tier | Examples | Plan Depth | Design Depth | Execute & Test Depth |
-| :--- | :--- | :--- | :--- | :--- |
-| **Small / Patch** | Single-file bugfix, validation tweak, minor config update | Brief problem statement, root cause, 2–3 acceptance bullets | Affected function/signature note & regression test case | Surgical edit + targeted regression test & lint/build check |
-| **Standard / Feature** | Multi-file feature, module refactor, endpoint/CLI command | Scoped plan, assumptions, acceptance checklist, ordered tasks | Interface contracts, file change map, test matrix | Incremental slices + unit/integration tests + full suite check |
-| **Large / Architectural** | New subsystem, cross-cutting migration, greenfield project | Written plan artifact ([template](./resources/workflow-templates.md)) reviewed before coding | Written design artifact with boundaries, schemas, trade-offs, failure modes | Milestone-by-milestone execution + layered verification & smoke tests |
+| Task Tier | Examples | Handoff Mode | Pre-Execute Approval | Plan Depth | Design Depth | Execute & Test Depth |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Small / Patch** | Single-file bugfix, validation tweak, minor config update | **Inline** (concise phase notes in chat; no files) | **Auto-advance** *(pause only if ambiguous/breaking)* | Brief problem statement, root cause, 2–3 acceptance bullets | Affected function/signature note & regression test case | Surgical edit + targeted regression test & lint/build check |
+| **Standard / Feature** | Multi-file feature, module refactor, endpoint/CLI command | **Single Rolling Handoff** (`.agents/handoffs/<task-slug>/task-handoff.md`, updated per phase) | **Required before Execute** *(1 approval covering Plan + Design)* | Scoped plan, assumptions, acceptance checklist, ordered tasks | Interface contracts, file change map, test matrix | Incremental slices + deviation note + unit/integration tests & suite check |
+| **Large / Architectural** *(or Multi-Agent / Multi-Session)* | New subsystem, cross-cutting migration, greenfield project, delegated phases | **Per-Phase Artifacts** (`.agents/handoffs/<task-slug>/01-plan.md` .. `04-verification.md`) | **Required before Execute** *(`02-design.md` approved; `01-plan.md` aligned early if high-impact)* | Written plan artifact ([template](./resources/workflow-templates.md)) reviewed before coding | Written design artifact with boundaries, schemas, trade-offs, failure modes | Milestone-by-milestone execution handoffs + layered verification & smoke tests |
 
 ## References & Templates
 
 - **Toolchain & Stack Discovery**: [references/stack-discovery.md](./references/stack-discovery.md) — heuristics for identifying build, lint, typecheck, and test commands across arbitrary languages and monorepos.
-- **Phase Checklists & Anti-Patterns**: [references/phase-checklists.md](./references/phase-checklists.md) — detailed gate reviews, red flags, and recovery loops for each phase.
-- **Workflow Artifact Templates**: [resources/workflow-templates.md](./resources/workflow-templates.md) — copy-ready templates for Plan, Design, and Verification summaries.
+- **Phase Checklists & Anti-Patterns**: [references/phase-checklists.md](./references/phase-checklists.md) — detailed gate reviews, handoff hygiene, red flags, and recovery loops for each phase.
+- **Workflow Artifact Templates**: [resources/workflow-templates.md](./resources/workflow-templates.md) — copy-ready templates for per-phase handoffs (`Plan`, `Design`, `Execute Handoff`, `Verification Summary`) and the `Single Rolling Handoff`.
