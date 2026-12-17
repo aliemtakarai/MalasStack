@@ -43,19 +43,85 @@ flowchart LR
 
 ---
 
+### `code-architecture` — `Audit Mode`, `ADR Mode`, & `Design Mode`
+
+Location: [`skills/code-architecture/`](./skills/code-architecture/SKILL.md)
+
+Guides language-agnostic architectural audits, **Architecture Decision Record (ADR)** authoring and lifecycle management, and structural boundary design across monoliths, modular workspaces, or distributed systems.
+
+```mermaid
+flowchart TD
+    CA["code-architecture Skill"] --> AM["Mode 1: Audit Mode (Discover -> Map -> Evaluate -> Prioritize)"]
+    CA --> ADRM["Mode 2: ADR Mode (Discover -> Compare -> Record -> Verify)"]
+    CA --> DM["Mode 3: Design Mode (Drivers -> Boundaries -> Seams)"]
+
+    AM -.->|"Strategic Findings Needing Decisions"| ADRM
+    DM -.->|"Significant Trade-Offs"| ADRM
+    DM -.->|"Implementation Slices"| DW["dev-workflow (Plan -> Design -> Execute -> Test)"]
+```
+
+#### Operating Modes at a Glance
+
+| Mode | Purpose | Key Activities | Primary Output |
+| :--- | :--- | :--- | :--- |
+| **Mode 1: Audit Mode** | Evidence-based architectural diagnostic | Trace actual vs. intended dependency graphs, detect cycles/layer leaks/God modules/ADR drift, score 6 architectural dimensions, sequence fixes. | Architecture Audit Report & prioritized remediation roadmap. |
+| **Mode 2: ADR Mode** | Architecture Decision Record lifecycle | Auto-discover repo ADR conventions (`docs/adr/`, `adr/`), compare 2–3 viable options honestly, record consequences & compliance checks, supersede old ADRs cleanly. | Numbered ADR (`NNNN-title.md`) + synchronized ADR index. |
+| **Mode 3: Design Mode** | Structural boundary & seam design | Define module responsibilities, state ownership, acyclic dependency rules, external adapter seams, and safe incremental migration steps. | Architecture Design Specification (+ ADRs for key choices). |
+
+---
+
+### `security-audit` — `Source-to-Sink`, `Reachability`, & `Strict Confidential Hygiene`
+
+Location: [`skills/security-audit/`](./skills/security-audit/SKILL.md)
+
+Guides defensive, language-agnostic codebase security audits focused on eliminating grep-based false positives, preventing secret/PII leakage, and prescribing actionable defensive remediations.
+
+```mermaid
+flowchart LR
+    H["1. Surface and Confidential Hygiene"] -->|"Entrypoints and Assets Mapped"| S["2. Source-to-Sink Trace"]
+    S -->|"Candidate Data Flows"| R["3. Reachability and Precondition Path"]
+    R -->|"Verified Findings Only"| D["4. Redacted Report and Defensive Fixes"]
+```
+
+#### Three Focus Pillars at a Glance
+
+| Pillar | Focus | Key Activities | Exit Requirement |
+| :--- | :--- | :--- | :--- |
+| **1. Source-to-Sink** | Untrusted data-flow tracing | Trace external/second-order sources across helpers and DTOs into sensitive query, command, path, rendering, network, and authz sinks; check context-specific parameterization. | All in-scope sources, transforms, and sinks evaluated beyond raw keyword grep. |
+| **2. Reachability & Exploit Path** | False-positive elimination & call-path proof | Verify `Entrypoint -> Handler -> Sink` call chains, privilege gates, type narrowing, runtime flags, and dependency symbol invocation. | Every finding assigned a verified Reachability Tier (`Confirmed`, `Conditional`, or `Latent`) with `file:line` traces and zero offensive payloads. |
+| **3. Strict Confidential Hygiene** | Secret/PII audit, Zero-Read & Zero-Leak | Audit secret file isolation (`.gitignore`/`.dockerignore`) **without reading secret files into context**, check token/PII leaks in logs/errors/URLs, and enforce `<REDACTED>` masking. | Dedicated secret/key files never opened; zero raw secrets echoed; exposed credentials flagged for immediate rotation. |
+
+---
+
 ## Repository Structure
 
 ```text
 programer-malas-workflow/
 ├── README.md
+├── examples/
+│   └── AGENTS.md                             # Ready-to-copy AGENTS.md orchestrating all 3 skills
 └── skills/
-    └── dev-workflow/
-        ├── SKILL.md                          # Core Plan -> Design -> Execute -> Test instructions
+    ├── code-architecture/
+    │   ├── SKILL.md                          # Audit Mode, ADR Mode, and Architecture Design Mode
+    │   ├── references/
+    │   │   ├── audit-rubric.md               # 6-dimension audit rubric, smell catalog, severity matrix
+    │   │   └── adr-guide.md                  # ADR threshold, lifecycle states, numbering, fitness checks
+    │   └── resources/
+    │       └── architecture-templates.md     # Audit Report, MADR/Nygard ADR, ADR Index, Design Spec templates
+    ├── dev-workflow/
+    │   ├── SKILL.md                          # Core Plan -> Design -> Execute -> Test instructions
+    │   ├── references/
+    │   │   ├── stack-discovery.md            # Heuristics for discovering build/lint/test commands in any stack
+    │   │   └── phase-checklists.md           # Deep gate audits, anti-patterns, and feedback-loop matrix
+    │   └── resources/
+    │       └── workflow-templates.md         # Copy-ready Plan, Design, and Verification markdown templates
+    └── security-audit/
+        ├── SKILL.md                          # 3-pillar defensive audit: Source-to-Sink, Reachability, Hygiene
         ├── references/
-        │   ├── stack-discovery.md            # Heuristics for discovering build/lint/test commands in any stack
-        │   └── phase-checklists.md           # Deep gate audits, anti-patterns, and feedback-loop matrix
+        │   ├── source-to-sink-matrix.md      # Untrusted sources, sensitive sinks, and defensive neutralizers
+        │   └── reachability-and-hygiene.md   # Reachability tiers, severity guide, and strict redaction rules
         └── resources/
-            └── workflow-templates.md         # Copy-ready Plan, Design, and Verification markdown templates
+            └── security-audit-templates.md   # Redacted Security Audit Report and PR review templates
 ```
 
 ---
@@ -95,54 +161,59 @@ For project-scoped or global discovery across `SKILL.md`-compatible coding agent
 ```bash
 # Project-level (Antigravity / standard .agents discovery)
 mkdir -p /path/to/your-project/.agents/skills
-ln -s /absolute/path/to/programer-malas-workflow/skills/dev-workflow \
-      /path/to/your-project/.agents/skills/dev-workflow
+ln -s /absolute/path/to/programer-malas-workflow/skills/* \
+      /path/to/your-project/.agents/skills/
 
 # Global (Antigravity)
 mkdir -p ~/.gemini/config/skills
-ln -s /absolute/path/to/programer-malas-workflow/skills/dev-workflow \
-      ~/.gemini/config/skills/dev-workflow
+ln -s /absolute/path/to/programer-malas-workflow/skills/* \
+      ~/.gemini/config/skills/
 ```
 
 *(Use `cp -r` instead of `ln -s` if you want to vendor a standalone snapshot into your repository's version control.)*
 
 ### Option 3: Define in `AGENTS.md` (Always-On Project Rule & Universal Compatibility)
 
-If you want to enforce the workflow automatically across every coding task—or use an AI agent that reads `AGENTS.md` without native `skills/` discovery—add a workflow section to your project's `AGENTS.md`:
+If you want to enforce and orchestrate all three skills automatically across every coding task—or use an AI agent that reads `AGENTS.md` without native `skills/` discovery—copy the complete orchestrator template from [`examples/AGENTS.md`](./examples/AGENTS.md) into your target project root, or add one of the snippets below:
 
 - **On-Demand Pointer (Universal & Token-Efficient)**:
   ```markdown
-  ## Development Workflow
+  ## Engineering Workflows
 
-  For all feature implementations, bug fixes, refactors, and new modules:
-  1. Read and follow the `dev-workflow` skill at `.agents/skills/dev-workflow/SKILL.md`.
-  2. Execute phases strictly in order: `Plan -> Design -> Execute -> Test`.
-  3. Do not write production code until **Plan** and **Design** exit gates are satisfied.
+  - **Development (`Plan -> Design -> Execute -> Test`)**: For features, bug fixes, and refactors, read and follow `.agents/skills/dev-workflow/SKILL.md`. Do not write production code until **Plan** and **Design** exit gates are satisfied.
+  - **Architecture & ADRs**: When auditing codebase structure, modifying module boundaries, or recording architectural trade-offs, read and follow `.agents/skills/code-architecture/SKILL.md`.
+  - **Security Audits**: When reviewing code or dependencies for vulnerabilities and secret hygiene, read and follow `.agents/skills/security-audit/SKILL.md` (strictly redacting any discovered secrets).
   ```
 
 - **Inline Include (Antigravity `@[label](path)` expansion)**:
   ```markdown
-  ## Development Workflow
+  ## Engineering Workflows
 
-  Always follow the mandatory development workflow below for engineering tasks:
+  Always follow the mandatory engineering workflows below:
 
   @[dev-workflow](.agents/skills/dev-workflow/SKILL.md)
+  @[code-architecture](.agents/skills/code-architecture/SKILL.md)
+  @[security-audit](.agents/skills/security-audit/SKILL.md)
   ```
 
 ---
 
 ## Usage Examples
 
-Once installed, the agent activates `dev-workflow` automatically on development tasks, or you can invoke it explicitly in your prompt:
+Once installed, the agent activates the matching skill automatically, or you can invoke one explicitly in your prompt:
 
-- **Feature Implementation**:
+- **Security Audit (`security-audit`)**:
+  > *"Run `security-audit` on `src/api/` and `src/auth/` focusing on source-to-sink flows, confirmed reachability from public endpoints, and strict confidential hygiene in logs and config files."*
+- **Architecture Audit (`code-architecture` — Audit Mode)**:
+  > *"Run `code-architecture` in Audit Mode on `src/` to map dependency cycles, layer bypasses, and shared-state risks, and produce a prioritized remediation roadmap."*
+- **Architecture Decision Record (`code-architecture` — ADR Mode)**:
+  > *"Use `code-architecture` to write an ADR evaluating in-process background queues vs. Redis-backed workers for webhook delivery, and supersede `ADR-0002` if needed."*
+- **Feature Implementation (`dev-workflow`)**:
   > *"Use `dev-workflow` to add rate-limiting middleware to our API endpoints with configurable burst limits."*
-- **Bug Fix**:
+- **Bug Fix (`dev-workflow`)**:
   > *"Follow `dev-workflow` to diagnose and fix the off-by-one pagination bug when the query result count equals the page size."*
-- **Refactoring**:
-  > *"Apply `dev-workflow` to extract the payment gateway client behind a clean interface without changing external behavior."*
-- **Greenfield Project**:
-  > *"Use `dev-workflow` to bootstrap a CLI tool that validates JSON/YAML config files against a schema, starting with a reviewed Plan and Design."*
+- **End-to-End Refactor (`code-architecture` + `dev-workflow`)**:
+  > *"Audit the payment module with `code-architecture`, record an ADR for the target adapter boundary, then execute the first incremental refactor slice with `dev-workflow`."*
 
 ---
 
