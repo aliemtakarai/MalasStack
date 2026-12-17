@@ -4,13 +4,13 @@ Use or adapt these language-agnostic templates to produce structured **Artifact 
 
 ## Choosing a Handoff Format
 
-| Task Tier | Recommended Format | Where to Store |
-| :--- | :--- | :--- |
-| **Small / Patch** | Inline chat summary (no files needed) | Conversation only |
-| **Standard / Feature** | **Template 5: Single Rolling Handoff** (`task-handoff.md`), updated phase by phase | Agent session artifact/scratch dir or gitignored path (e.g., `.agents/handoffs/<task-slug>/`) |
-| **Large / Architectural** *(or Multi-Agent / Multi-Session)* | **Templates 1–4: Per-Phase Artifacts** (`01-plan.md`, `02-design.md`, `03-execute-handoff.md`, `04-verification.md`) | Agent session artifact/scratch dir or gitignored path (only commit to `docs/` if explicitly requested) |
+| Task Tier | Recommended Format | Where to Store | Pre-Execute Approval |
+| :--- | :--- | :--- | :--- |
+| **Small / Patch** | Inline chat summary (no files needed) | Conversation only | Auto-advance *(pause only if ambiguous/breaking)* |
+| **Standard / Feature** | **Template 5: Single Rolling Handoff** (`task-handoff.md`), updated phase by phase | `.agents/handoffs/<task-slug>/task-handoff.md` | **Required before Execute** (`AWAITING_APPROVAL` -> `APPROVED` after Design) |
+| **Large / Architectural** *(or Multi-Agent / Multi-Session)* | **Templates 1–4: Per-Phase Artifacts** (`01-plan.md`, `02-design.md`, `03-execute-handoff.md`, `04-verification.md`) | `.agents/handoffs/<task-slug>/` | **Required before Execute** (`02-design.md` must be `APPROVED`; `01-plan.md` early if high-impact) |
 
-> **Hygiene Rule**: Never paste raw secrets, tokens, or sensitive PII into handoff artifacts. Redact incidental literals as `<REDACTED:type=...,len=...>`. On feedback loops, update the affected upstream artifact in place (`Status: REVISED`) before re-running downstream phases.
+> **Storage, Approval & Hygiene Rule**: Save all file-based handoffs under `.agents/handoffs/<task-slug>/` (keep `.agents/handoffs/` in `.gitignore` unless the user explicitly asks to commit them). For **Standard** and **Large** tasks, pause after **Design** (`Status: AWAITING_APPROVAL`) until user approval (`Status: APPROVED`) before running **Execute** (`Execute -> Test` auto-advances). Never paste raw secrets, tokens, or sensitive PII into handoff artifacts—redact incidental literals as `<REDACTED:type=...,len=...>`. On feedback loops, update the affected upstream artifact in place (`Status: REVISED`) before re-running downstream phases (re-approve if scope or contracts change).
 
 ---
 
@@ -23,7 +23,8 @@ Consumed by **Phase 2 (Design)** and **Phase 4 (Test)**.
 
 > **Handoff Header**
 > - **Task / Tier**: `<task-slug>` | `Small` / `Standard` / `Large`
-> - **Phase & Status**: `1. Plan` | `READY` / `REVISED` / `BLOCKED`
+> - **Phase & Status**: `1. Plan` | `READY` / `AWAITING_APPROVAL` / `APPROVED` / `REVISED` / `BLOCKED`
+> - **Approved By**: `<N/A | Pending | User>` *(optional early alignment for high-impact Large tasks)*
 > - **Upstream Refs**: <None, or links to ADR / Architecture Audit / Security Audit / Issue>
 > - **Revision Note**: <Initial, or reason for revision during feedback loop>
 
@@ -74,7 +75,8 @@ Consumed by **Phase 3 (Execute)** and **Phase 4 (Test)**.
 
 > **Handoff Header**
 > - **Task / Tier**: `<task-slug>` | `Standard` / `Large`
-> - **Phase & Status**: `2. Design` | `READY` / `REVISED` / `BLOCKED`
+> - **Phase & Status**: `2. Design` | `AWAITING_APPROVAL` / `APPROVED` / `REVISED` / `BLOCKED`
+> - **Pre-Execute Approval**: `Pending` / `Approved by User` / `User Override` *(must be Approved before Phase 3: Execute)*
 > - **Upstream Artifact**: `01-plan.md` (+ any governing ADR/Design Spec)
 > - **Revision Note**: <Initial, or contract change triggered by Execute/Test feedback loop>
 
@@ -102,6 +104,7 @@ Consumed by **Phase 3 (Execute)** and **Phase 4 (Test)**.
 | **AC-3** | <type> | <scenario> | `<path/to/test>` |
 
 ## Handoff to Execute
+- **Approval Gate**: `AWAITING_APPROVAL` -> stop and confirm with user before modifying production files; proceed once marked `APPROVED`.
 - **Build / Slice Order**: <slice 1 -> slice 2 -> slice 3>
 - **Non-Negotiable Invariants**: <constraints Execute must not violate without looping back to Design>
 ```
@@ -190,7 +193,8 @@ Compact all-in-one artifact for **Standard / Feature** tasks when four separate 
 # Task Handoff: <Task Title>
 
 - **Task / Tier**: `<task-slug>` | `Standard`
-- **Active Phase**: `1. Plan` -> `2. Design` -> `3. Execute` -> `4. Test` *(update as you advance)*
+- **Active Phase**: `1. Plan` -> `2. Design` -> `[Approval Gate]` -> `3. Execute` -> `4. Test` *(update as you advance)*
+- **Pre-Execute Approval**: `AWAITING_APPROVAL` | `APPROVED (User)` | `User Override` *(required after Design before starting Execute)*
 - **Upstream Refs**: <None, or ADR / Audit Report / Issue>
 
 ## 1. Plan (`Status: READY | REVISED`)
@@ -201,11 +205,12 @@ Compact all-in-one artifact for **Standard / Feature** tasks when four separate 
   - [ ] **AC-1**: <criterion>
   - [ ] **AC-2**: <criterion>
 
-## 2. Design (`Status: READY | REVISED`)
+## 2. Design (`Status: AWAITING_APPROVAL | APPROVED | REVISED`)
 - **Contracts & Error Semantics**: <types, signatures, invariants, failure behavior>
 - **File Map (Ordered)**:
   1. `[CREATE|MODIFY|DELETE]` `<path>` — <responsibility>
 - **Test Map**: `AC-1 -> <test>` | `AC-2 -> <test>`
+- **Pre-Execute Checkpoint**: Pause here for user approval before modifying production code; once approved, auto-advance `Execute -> Test`.
 
 ## 3. Execute Handoff (`Status: READY | REVISED`)
 - **Actual Changed Files**: `<path_1>`, `<path_2>`

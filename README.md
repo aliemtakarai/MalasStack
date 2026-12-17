@@ -17,7 +17,7 @@ Guides an AI coding agent through four sequential, gated phases—**Plan**, **De
 ```mermaid
 flowchart LR
     P["1. Plan (What and Why)"] -->|"01-plan"| D["2. Design (How and Where)"]
-    D -->|"02-design"| E["3. Execute (Build Incrementally)"]
+    D -->|"02-design + Approval (Standard/Large)"| E["3. Execute (Build Incrementally)"]
     E -->|"03-execute-handoff"| T["4. Test (Verify and Harden)"]
 
     T -.->|"Implementation Defect"| E
@@ -30,14 +30,14 @@ flowchart LR
 | Phase | Focus | Key Activities | Exit Gate & Handoff |
 | :--- | :--- | :--- | :--- |
 | **1. Plan** | *What & Why* | Discover project stack & native commands (`build`, `lint`, `typecheck`, `test`, `run`), define scope (*In* vs *Out*), clarify ambiguities, write testable acceptance criteria. | Toolchain mapped, ambiguities resolved, every requirement has a testable criterion -> produces `01-plan`. |
-| **2. Design** | *How & Where* | Align with existing architecture/idioms, specify data models & error contracts, map exact file creates/edits/deletions in dependency order, map tests to acceptance criteria. | Interfaces & error semantics defined, file change map ordered, test coverage planned -> produces `02-design`. |
-| **3. Execute** | *Build Incrementally* | Implement slices in dependency order, match repository conventions, enforce strict scope discipline, run fast compile/type/syntax sanity checks after each slice. | All mapped changes implemented, clean build/parse, zero debug artifacts -> produces `03-execute-handoff`. |
+| **2. Design** | *How & Where* | Align with existing architecture/idioms, specify data models & error contracts, map exact file creates/edits/deletions in dependency order, map tests to acceptance criteria. | Interfaces & error semantics defined, file change map ordered, test coverage planned -> produces `02-design` + **user approval before Execute** on `Standard`/`Large` tasks. |
+| **3. Execute** | *Build Incrementally* | Implement slices in dependency order, match repository conventions, enforce strict scope discipline, run fast compile/type/syntax sanity checks after each slice. | All mapped changes implemented, clean build/parse, zero debug artifacts -> produces `03-execute-handoff` *(auto-advances to Test)*. |
 | **4. Test** | *Verify & Harden* | Run targeted unit/integration/E2E tests (including bug-reproduction tests), run regression suites & static checks, smoke-test entrypoints, audit every acceptance criterion. | All relevant tests & static checks pass, every acceptance criterion verified with evidence -> produces `04-verification`. |
 
 #### Key Capabilities
 
 - **Truly Language-Agnostic**: Automatically discovers commands from task runners (`Makefile`, `justfile`, `Taskfile`), CI pipelines, documentation, and ecosystem manifests rather than assuming a specific stack.
-- **Structured Artifact Handoffs**: Passes explicit phase contracts (`01-plan` -> `02-design` -> `03-execute-handoff` -> `04-verification`, or a compact rolling handoff) across phases, subagents, resumed sessions, and sibling skills while keeping temporary artifacts non-invasive and synchronized on feedback loops.
+- **Structured Artifact Handoffs & Pre-Execute Approval**: Passes explicit phase contracts (`01-plan` -> `02-design` -> `03-execute-handoff` -> `04-verification`, or rolling `task-handoff.md`) under `.agents/handoffs/<task-slug>/`, pausing for user approval after **Design** before modifying production code on **Standard** and **Large** tasks.
 - **Proportional Complexity Scaling**: Adapts ceremony and handoff mode across **Small / Patch** (*inline*), **Standard / Feature** (*single rolling handoff*), and **Large / Architectural** (*per-phase artifact files*) while keeping all four phases intact.
 - **Root-Cause Feedback Loops**: Routes failures back to the earliest affected phase (**Execute**, **Design**, or **Plan**) and revises upstream handoff artifacts before re-running downstream work.
 - **Progressive Disclosure**: Keeps the core `SKILL.md` concise while separating deep reference checklists, discovery matrices, and artifact templates into on-demand files.

@@ -30,11 +30,13 @@ Use these detailed checklists to audit transitions across `Plan -> Design -> Exe
 - [ ] **Test Matrix Coverage**: Does the test plan cover happy paths, boundary values, malformed/error inputs, and concurrency/state edge cases where relevant?
 - [ ] **Minimal Complexity**: Could any new layer, wrapper, or dependency be eliminated while still meeting every acceptance criterion?
 - [ ] **Handoff Ready**: Does the **Design Artifact** (`02-design`, rolling section, or inline summary) reference the active **Plan** and give **Execute** an unambiguous slice order and invariant list?
+- [ ] **Pre-Execute Approval (`Standard` & `Large` tasks)**: Has the user approved the Plan + Design handoff (`Status: APPROVED`) before **Execute** modifies production code?
 
 ### Anti-Patterns to Avoid
 - Inventing a new architectural pattern or helper utility when the repository already has one.
 - Designing code with hidden global state or tightly coupled I/O that makes automated testing brittle or impossible.
 - Leaving error handling ("what happens if this fails?") undecided until coding time.
+- Jumping straight into **Execute** on a **Standard** or **Large** task while the Design handoff is still `AWAITING_APPROVAL`.
 
 ---
 
@@ -77,10 +79,11 @@ Use these detailed checklists to audit transitions across `Plan -> Design -> Exe
 
 Apply these checks whenever using rolling or per-phase handoff files:
 
-- [ ] **Non-Invasive Path**: Temporary handoff files live in the agent's artifact/scratch directory or a gitignored path (never accidentally staged in `git status`).
+- [ ] **Canonical Storage & Git Hygiene**: File-based handoffs are saved under `.agents/handoffs/<task-slug>/` and `.agents/handoffs/` is gitignored (not accidentally staged in `git status`) unless explicitly requested.
+- [ ] **Pre-Execute Approval Enforced**: For **Standard** and **Large** tasks, production code edits did not start until the Design handoff reached `Status: APPROVED` (or an explicit user override was recorded with no breaking surprises).
 - [ ] **Zero-Leak Redaction**: No raw credentials, tokens, private keys, or PII appear in any handoff artifact.
 - [ ] **Single Source of Truth**: Downstream phases reference the latest revision of upstream artifacts rather than relying on superseded chat messages.
-- [ ] **Proportional Ceremony**: Small single-file patches stay inline; full 4-file handoffs are reserved for large, architectural, multi-session, or multi-agent work.
+- [ ] **Proportional Ceremony**: Small single-file patches stay inline and auto-advance; full 4-file handoffs are reserved for large, architectural, multi-session, or multi-agent work.
 
 ---
 
@@ -90,6 +93,6 @@ When an obstacle surfaces mid-workflow, route back to the earliest affected phas
 
 | Symptom Discovered | Root Cause Category | Target Phase | Required Action & Artifact Sync |
 | :--- | :--- | :--- | :--- |
-| Typo, off-by-one error, missing edge guard, syntax/type error | Implementation defect | **3. Execute** | Fix root cause in code, re-run fast checks, update `03-execute-handoff` (`Status: REVISED` + fix note), then repeat **4. Test**. |
-| Circular dependency, awkward signature, untestable side effect, missed file impact | Design / contract flaw | **2. Design** | Update `02-design` contracts/map first (`Status: REVISED` + reason), apply in **3. Execute** (update `03-execute-handoff`), then verify in **4. Test**. |
-| Contradictory requirements, unexpected breaking change, missing external capability | Scope / requirement gap | **1. Plan** | Pause coding, surface findings/options to the user if needed, revise `01-plan` (`Status: REVISED`) and acceptance criteria, then re-sync `Design -> Execute -> Test`. |
+| Typo, off-by-one error, missing edge guard, syntax/type error | Implementation defect | **3. Execute** | Fix root cause in code, re-run fast checks, update `03-execute-handoff` (`Status: REVISED` + fix note), then repeat **4. Test** *(no re-approval needed)*. |
+| Circular dependency, awkward signature, untestable side effect, missed file impact | Design / contract flaw | **2. Design** | Update `02-design` contracts/map first (`Status: REVISED` + reason). On **Standard** / **Large** tasks with contract/architectural changes, mark `AWAITING_APPROVAL` and re-approve before applying in **3. Execute** and verifying in **4. Test**. |
+| Contradictory requirements, unexpected breaking change, missing external capability | Scope / requirement gap | **1. Plan** | Pause coding, surface findings/options to the user, revise `01-plan` (`Status: REVISED -> AWAITING_APPROVAL`) and re-approve scope/design before re-syncing `Execute -> Test`. |
